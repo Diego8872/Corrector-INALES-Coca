@@ -101,12 +101,34 @@ def read_excel(data: bytes) -> Doc:
     return Doc(pages=pages, excel=True)
 
 
+def read_xls(data: bytes) -> Doc:
+    """Excel antiguo (.xls) con xlrd, mismo formato de texto que read_excel."""
+    import xlrd
+    wb = xlrd.open_workbook(file_contents=data)
+    pages = []
+    for ws in wb.sheets():
+        filas = []
+        for r in range(ws.nrows):
+            celdas = []
+            for c in range(ws.ncols):
+                v = ws.cell_value(r, c)
+                if ws.cell_type(r, c) == xlrd.XL_CELL_DATE:
+                    v = xlrd.xldate.xldate_as_datetime(v, wb.datemode)
+                celdas.append(_celda(v))
+            celdas = [x for x in celdas if x]
+            if celdas:
+                filas.append("   ".join(celdas))
+        if filas:
+            pages.append(f"[Hoja: {ws.name}]\n" + "\n".join(filas))
+    return Doc(pages=pages, excel=True)
+
+
 def read_doc(data: bytes, posicional: bool = False) -> Doc:
     """PDF o Excel (se distingue por el contenido, no por el nombre)."""
     if data[:2] == b"PK":
         return read_excel(data)
     if data[:4] == b"\xd0\xcf\x11\xe0":
-        raise ValueError("Excel .xls antiguo: guardalo como .xlsx y volvé a subirlo")
+        return read_xls(data)
     return read_pdf(data, posicional)
 
 
