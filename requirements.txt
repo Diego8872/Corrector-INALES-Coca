@@ -2,3 +2,4 @@ streamlit==1.50.0
 pymupdf
 openpyxl
 requests
+xlrd
