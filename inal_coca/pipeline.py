@@ -26,6 +26,37 @@ def _leer(clave: str, data: bytes, proveedor):
     return datos, doc.text, doc.metodo
 
 
+def _lista(x) -> list:
+    if not x:
+        return []
+    return [x] if isinstance(x, (bytes, bytearray)) else list(x)
+
+
+def _unir(partes: list, numero_pd=None):
+    """Combina varios archivos del mismo tipo de documento: el primer dato no vacío gana, las listas se suman.
+    Para facturas, va primero el archivo cuyo número coincide con el del PD."""
+    if numero_pd:
+        partes = sorted(partes, key=lambda p: norm_id(p[0].get("invoice_number")) != norm_id(numero_pd))
+    ok = [p for p in partes if "_error" not in p[0]]
+    if not ok:
+        return partes[0][0], "", partes[0][2]
+    datos, no_enc = {}, []
+    for d, _, _ in ok:
+        for k, v in d.items():
+            if k.startswith("_"):
+                continue
+            if isinstance(v, list):
+                datos[k] = (datos.get(k) or []) + [x for x in v if x not in (datos.get(k) or [])]
+            elif v not in (None, "") and datos.get(k) in (None, ""):
+                datos[k] = v
+                if k in (d.get("_no_encontrado") or []):
+                    no_enc.append(k)
+    datos["_no_encontrado"] = no_enc
+    if len(ok) > 1:
+        datos["_archivos"] = len(ok)
+    return datos, "\n\n".join(t for _, t, _ in ok), " + ".join(m for _, _, m in ok)
+
+
 def validar(tipo: str, archivos: dict, proveedor, progreso=None) -> dict:
     """archivos: {'pd','listado'} obligatorios; 'factura','transporte','packing' opcionales (bytes);
     'coa' = bytes o lista de bytes (un COA por lote). -> dict con filas y datos leídos."""
@@ -35,17 +66,20 @@ def validar(tipo: str, archivos: dict, proveedor, progreso=None) -> dict:
 
     docs, textos, lecturas = {}, {}, {}
     for clave, etiqueta in (("factura", "la factura"), ("transporte", "el BL/guía/CRT"), ("packing", "el packing list")):
-        if not archivos.get(clave):
+        files = _lista(archivos.get(clave))
+        if not files:
             docs[clave] = {"_error": "no se subió el archivo"}
             continue
-        avance(f"Leyendo {etiqueta}…")
-        try:
-            docs[clave], textos[clave], lecturas[clave] = _leer(clave, archivos[clave], proveedor)
-        except Exception as e:
-            docs[clave] = {"_error": str(e)}
+        partes = []
+        for n, data in enumerate(files, 1):
+            avance(f"Leyendo {etiqueta}" + (f" ({n} de {len(files)})…" if len(files) > 1 else "…"))
+            try:
+                partes.append(_leer(clave, data, proveedor))
+            except Exception as e:
+                partes.append(({"_error": str(e)}, "", "error"))
+        docs[clave], textos[clave], lecturas[clave] = _unir(partes, pd["campos"].get("factura") if clave == "factura" else None)
 
-    coa_files = archivos.get("coa") or []
-    coa_files = [coa_files] if isinstance(coa_files, (bytes, bytearray)) else list(coa_files)
+    coa_files = _lista(archivos.get("coa"))
     docs["coas"] = []
     for n, data in enumerate(coa_files, 1):
         avance(f"Leyendo COA {n} de {len(coa_files)}…")
