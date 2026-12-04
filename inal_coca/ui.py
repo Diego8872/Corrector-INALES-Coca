@@ -15,10 +15,10 @@ _ICONO = {OK: "✅", ERROR: "❌", "revisar": "⚠️"}
 # (clave, etiqueta, extensiones, obligatorio, varios archivos)
 _CAMPOS = [("pd", "PD (PDF)", ["pdf"], True, False),
            ("listado", "Listado de importación (Excel)", ["xlsx", "xlsm"], True, False),
-           ("factura", "Factura (PDF o Excel)", ["pdf", "xlsx", "xlsm", "xls"], False, False),
-           ("transporte", "BL / Guía aérea / CRT (PDF o Excel)", ["pdf", "xlsx", "xlsm", "xls"], False, False),
+           ("factura", "Factura/s (PDF o Excel)", ["pdf", "xlsx", "xlsm", "xls"], False, True),
+           ("transporte", "BL / Guía aérea / CRT (PDF o Excel; uno o más)", ["pdf", "xlsx", "xlsm", "xls"], False, True),
            ("coa", "COA (PDF o Excel; uno por lote)", ["pdf", "xlsx", "xlsm", "xls"], False, True),
-           ("packing", "Packing list / Delivery note (PDF o Excel)", ["pdf", "xlsx", "xlsm", "xls"], False, False)]
+           ("packing", "Packing list / Delivery note (PDF o Excel; uno o más)", ["pdf", "xlsx", "xlsm", "xls"], False, True)]
 
 
 def _api_key() -> str:
